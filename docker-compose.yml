@@ -9,8 +9,6 @@ include:
     env_file: .env
   - path: compose/cloud-automation.yml
     env_file: .env
-  - path: compose/nextcloud-aio.yml
-    env_file: .env
   - path: compose/tools.yml
     env_file: .env
   - path: compose/remote.yml
