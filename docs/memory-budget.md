@@ -15,7 +15,7 @@ application bounds reduce unbounded growth but do not guarantee a particular
 working set or host capacity; oversized or failed upstream updates mark the
 topic stale and preserve its last valid snapshot.
 
-The checked-in default `mem_limit` values across the Compose files sum to **16,256 MiB (15.875 GiB)**. The nine optional Nextcloud AIO child limits below add **7,680 MiB (7.5 GiB)**, for a combined ceiling of **23,936 MiB (23.375 GiB)**. This is a configured upper bound, not expected usage or a safe host-RAM recommendation. The Compose total changes if you edit the limits.
+The checked-in `mem_limit` values across the Compose files sum to **16,256 MiB (15.875 GiB)**. Immich starts with the default stack but has no configured memory ceilings, so its workloads are not included in this sum. This is a configured upper bound, not expected usage or a safe host-RAM recommendation. The Compose total changes if you edit the limits.
 
 The Rust `jellyfin-counts-cache` has configured ceilings of 64 MiB, 0.25 CPU,
 and 32 processes. It uses no GPU, runs as UID/GID `1000:1000`, and has a
@@ -150,33 +150,6 @@ The root `.env.example` provides these adjustable ceilings for selected workload
 The first four values can be changed through `OPEN_WEBUI_MEMORY_LIMIT`, `SUBTITLE_STUDIO_MEMORY_LIMIT`, `STIRLING_PDF_MEMORY_LIMIT`, and `ARCHIVIST_ES_MEMORY_LIMIT`. Subtitle Studio defaults to `1g`, `2` CPUs, and 64 processes. If the canonical Studio ceiling settings are unset, Compose accepts the legacy `SUBTITLE_WORKER_MEMORY_LIMIT` and `SUBTITLE_WORKER_CPUS` variables; canonical values take precedence when both forms are set. Whisper is CPU-only by default with two threads, one pipeline worker, and 300-second WAV chunks; the worker releases its model between chunks before translation/review. CUDA is available only through the optional CUDA Compose override. Full `large-v3` uses a suggested `6g` worker ceiling as a starting point; one short CUDA fixture stayed below this limit, but that run does not establish a minimum safe ceiling. GPU VRAM is a separate shared resource. These configured bounds do not predict a specific working set; translation model memory belongs to the LM Studio process. Subforge uses `CONVERTER_MEMORY_LIMIT`; its Compose and `.env.example` default is `1536m` with image OCR disabled. Text-only deployments can lower it to `512m` after considering their formats and workload. Image-subtitle OCR is opt-in with `CONVERTER_ENABLE_OCR=true` and needs the `1536m` ceiling. Keep OCR disabled to lock image-based subtitle extraction; some text sidecars, including TTML and SBV, still use the bounded Subtitle Edit converter when OCR is off. Recreate the affected container after changing a Compose environment value or memory limit. OCR and other converter child processes count against the same container ceiling.
 
 Subforge converts one input at a time and limits the OCR OpenMP thread count. Its four HTTP workers and job queue are bounded, but that does not reserve memory for the host or reduce memory used by unrelated services.
-
-## Optional Nextcloud AIO child limits
-
-The example ceilings for these nine Nextcloud AIO children total 7680 MiB (7.5 GiB):
-
-| AIO child | Ceiling |
-|---|---:|
-| `nextcloud-aio-apache` | 768 MiB |
-| `nextcloud-aio-database` | 1024 MiB |
-| `nextcloud-aio-eurooffice` | 3072 MiB |
-| `nextcloud-aio-imaginary` | 256 MiB |
-| `nextcloud-aio-nextcloud` | 1536 MiB |
-| `nextcloud-aio-notify-push` | 128 MiB |
-| `nextcloud-aio-redis` | 128 MiB |
-| `nextcloud-aio-talk` | 384 MiB |
-| `nextcloud-aio-whiteboard` | 384 MiB |
-
-That 7.5 GiB sum is only the upper bound for these nine children. It excludes the AIO master container, other containers, Docker Desktop's Linux VM on Windows/macOS, the host operating system, and host applications such as LM Studio. Measure actual peak use on your machine and leave additional headroom before applying ceilings. Container limits alone cannot determine a safe LM Studio allocation; monitor its process alongside Docker workloads.
-
-The values in this guide are examples; inspect the current container configuration and workload before changing a ceiling. For example, inspect the configured memory and swap limits and current use of the AIO Apache child with Docker CLI commands available in PowerShell, Bash, and Zsh:
-
-```shell
-docker inspect nextcloud-aio-apache --format '{{.Name}} memory={{.HostConfig.Memory}} memory-swap={{.HostConfig.MemorySwap}}'
-docker stats --no-stream nextcloud-aio-apache
-```
-
-To make a persistent change to a Compose-managed service, update its applicable `.env` limit or Compose `mem_limit`, then recreate that service with the same Compose files used to start it. A direct `docker update --memory 768m nextcloud-aio-apache` changes only the existing AIO Apache container; record the prior values first, and expect Nextcloud AIO to replace the manual setting when it recreates the child. Apply a one-off change only after confirming the exact child container and checking the proposed limit against measured host and workload headroom. Restore it by applying the values you recorded before the update. These manual steps do not create an automatic restore point or protect against applying a value to a recreated container.
 
 ## Observe actual use
 

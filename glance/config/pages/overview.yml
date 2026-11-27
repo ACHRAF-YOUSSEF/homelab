@@ -90,38 +90,6 @@
             n8n:
               icon: sh:n8n
               url: ${HOMELAB_URL}:5678
-            nextcloud-aio-apache:
-              name: Nextcloud AIO Apache
-              icon: sh:nextcloud
-              url: ${HOMELAB_URL}:11000
-            nextcloud-aio-database:
-              name: Nextcloud AIO Database
-              icon: sh:postgresql
-            nextcloud-aio-eurooffice:
-              name: Nextcloud AIO EuroOffice
-              icon: sh:nextcloud
-            nextcloud-aio-imaginary:
-              name: Nextcloud AIO Imaginary
-              icon: sh:nextcloud
-            nextcloud-aio-mastercontainer:
-              name: Nextcloud AIO Mastercontainer
-              icon: sh:nextcloud
-            nextcloud-aio-nextcloud:
-              name: Nextcloud AIO Nextcloud
-              icon: sh:nextcloud
-              url: ${HOMELAB_URL}:11000
-            nextcloud-aio-notify-push:
-              name: Nextcloud AIO Notify Push
-              icon: sh:nextcloud
-            nextcloud-aio-redis:
-              name: Nextcloud AIO Redis
-              icon: sh:redis
-            nextcloud-aio-talk:
-              name: Nextcloud AIO Talk
-              icon: sh:nextcloud
-            nextcloud-aio-whiteboard:
-              name: Nextcloud AIO Whiteboard
-              icon: sh:nextcloud
             uptime-kuma:
               name: Uptime Kuma
               description: Service monitoring
@@ -198,10 +166,6 @@
               url: ${JELLYFIN_PUBLIC_URL}
               check-url: ${JELLYFIN_INTERNAL_URL}
               icon: sh:jellyfin
-            - title: Nextcloud
-              url: ${NEXTCLOUD_PUBLIC_URL}
-              icon: sh:nextcloud
-              alt-status-codes: [301, 302, 307, 308]
             - title: Open WebUI
               url: ${OPEN_WEBUI_PUBLIC_URL}
               check-url: ${GLANCE_OPEN_WEBUI_INTERNAL_URL}
@@ -221,9 +185,6 @@
             - title: Public
               color: 4 88 64
               links:
-                - title: Nextcloud
-                  url: ${NEXTCLOUD_PUBLIC_URL}
-                  icon: sh:nextcloud
                 - title: Open WebUI
                   url: ${OPEN_WEBUI_PUBLIC_URL}
                   icon: sh:open-webui

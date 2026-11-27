@@ -1,0 +1,73 @@
+services:
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:v3
+    environment:
+      DB_HOSTNAME: immich-database
+      DB_USERNAME: immich
+      DB_DATABASE_NAME: immich
+      DB_PASSWORD: ${IMMICH_DB_PASSWORD:-}
+      REDIS_HOSTNAME: immich-valkey
+      TZ: ${TZ:-Etc/UTC}
+    ports:
+      - "127.0.0.1:2283:2283"
+    volumes:
+      - "${IMMICH_UPLOAD_LOCATION:-../immich-data/upload}:/data"
+    depends_on:
+      immich-database:
+        condition: service_healthy
+      immich-valkey:
+        condition: service_healthy
+      immich-machine-learning:
+        condition: service_started
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu, compute, video]
+    networks: [immich]
+    restart: unless-stopped
+
+  immich-machine-learning:
+    image: ghcr.io/immich-app/immich-machine-learning:v3-cuda
+    environment:
+      MACHINE_LEARNING_MODEL_REVISION: v2
+    volumes:
+      - immich_model_cache:/cache
+    networks: [immich]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  immich-valkey:
+    image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+    networks: [immich]
+    restart: unless-stopped
+
+  immich-database:
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    environment:
+      POSTGRES_USER: immich
+      POSTGRES_DB: immich
+      POSTGRES_PASSWORD: ${IMMICH_DB_PASSWORD:-}
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - immich_db_data:/var/lib/postgresql/data
+    shm_size: 128m
+    networks: [immich]
+    restart: unless-stopped
+
+networks:
+  immich:
+
+volumes:
+  immich_db_data:
+  immich_model_cache:

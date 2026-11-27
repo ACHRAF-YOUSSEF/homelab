@@ -47,13 +47,9 @@
                   description: Private metasearch
                   url: ${HOMELAB_URL}:8088
                   icon: sh:searxng
-            - title: Documents & cloud
+            - title: Documents & utilities
               color: 205 78 58
               links:
-                - title: Nextcloud
-                  description: Files and collaboration
-                  url: ${NEXTCLOUD_PUBLIC_URL}
-                  icon: sh:nextcloud
                 - title: Stirling PDF
                   description: PDF toolbox
                   url: ${HOMELAB_URL}:48537

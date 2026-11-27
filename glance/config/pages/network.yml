@@ -46,10 +46,6 @@
               url: ${OPEN_WEBUI_PUBLIC_URL}
               check-url: ${GLANCE_OPEN_WEBUI_INTERNAL_URL}
               icon: sh:open-webui
-            - title: Nextcloud
-              url: ${NEXTCLOUD_PUBLIC_URL}
-              icon: sh:nextcloud
-              alt-status-codes: [301, 302, 307, 308]
             - title: IT-Tools
               url: ${IT_TOOLS_PUBLIC_URL}
               check-url: ${GLANCE_IT_TOOLS_INTERNAL_URL}

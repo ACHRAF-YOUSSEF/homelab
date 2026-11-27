@@ -363,7 +363,7 @@ Replace `bazarr` with `sonarr`, `radarr`, or `jellyfin` to check another integra
 
 Compose and `.env.example` give Subforge a `1536m` memory ceiling by default while keeping image OCR disabled. To enable image-track extraction, set `CONVERTER_ENABLE_OCR=true` in the private `.env` and recreate the service; the default ceiling already matches the OCR configuration. When OCR remains disabled, a text-focused deployment can set `CONVERTER_MEMORY_LIMIT=512m`, but TTML and SBV use Subtitle Edit even without image OCR, so validate the limit against your formats. **Settings → Preferences** reports whether image OCR is enabled; it does not change the environment-controlled permission. Every media-tool worker uses one native thread. File-level parallelism is bounded by requested worker targets, configured and hard ceilings, current memory admission, and resource availability as described in [Worker allocation](#worker-allocation). These estimates guide admission; they are not reserved host memory or guaranteed peak usage. Docker uses less than its ceiling when the workload needs less.
 
-See the repository's [memory budget guide](../docs/memory-budget.md) for the other example workload ceilings, Nextcloud AIO child limits, and a dry-run-first, reversible helper. Measure actual peak use under your own workload and leave room for the host, Docker Desktop or the Docker daemon, and host applications such as LM Studio.
+See the repository's [memory budget guide](../docs/memory-budget.md) for the other example workload ceilings and a dry-run-first, reversible helper. Measure actual peak use under your own workload and leave room for the host, Docker Desktop or the Docker daemon, and host applications such as LM Studio.
 
 ## Run the Rust application natively
 

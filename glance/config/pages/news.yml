@@ -87,6 +87,6 @@
             - open-webui/open-webui
             - n8n-io/n8n
             - jellyfin/jellyfin
-            - Nextcloud/server
+            - immich-app/immich
             - AdguardTeam/AdGuardHome
             - louislam/uptime-kuma

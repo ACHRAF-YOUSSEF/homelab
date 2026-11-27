@@ -34,8 +34,7 @@ the same files.
 - Glance YAML must use environment references for endpoints, domains, IPs,
   external links, search providers, and RSS sources.
 - Only Docker proxy services may mount the real daemon socket. Monitoring uses
-  the isolated GET-filtered proxy; AIO lifecycle operations use its separate
-  Unix socket proxy. Preserve the documented migration and restart behavior.
+  the isolated GET-filtered proxy.
 - Do not publish secret matches in logs, reports, Markdown, or issue comments.
   Gitleaks runs with complete redaction. Never silently baseline live secrets.
 

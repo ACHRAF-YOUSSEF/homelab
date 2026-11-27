@@ -49,9 +49,9 @@ root `.env` file; edit YAML when changing the dashboard layout or widget behavio
 | [Media](config/pages/media.yml) | Jellyfin sessions and library totals; interactive Sonarr/Radarr calendar; missing Sonarr/Radarr media inventory; Seerr request counts; media and automation status including Subtitle Studio and Subforge; links and project releases |
 | [Downloads](config/pages/downloads.yml) | qBittorrent transfer and torrent statistics; download and processing service status; bookmarks; download stack releases |
 | [Network](config/pages/network.yml) | AdGuard Home, Nginx Proxy Manager, Uptime Kuma, and Portracker status; public-service links and checks; infrastructure releases; administration links |
-| [Tools](config/pages/tools.yml) | Tool status; AI, automation, document, and cloud links; latest Glance community widgets; developer links |
+| [Tools](config/pages/tools.yml) | Tool status; AI, automation, and document links; latest Glance community widgets; developer links |
 | [Gaming](config/pages/gaming.yml) | Twitch top games; store links; Epic Games free promotions; gaming Reddit feeds; YouTube videos; game deals |
-| [News](config/pages/news.yml) | Security and technology RSS; Hacker News; Lobsters; Reddit feeds; tech YouTube videos; project releases |
+| [News](config/pages/news.yml) | Security and technology RSS; Hacker News; Lobsters; Reddit feeds; tech YouTube videos; project releases including Immich |
 
 Feed, video, weather, release, and community-widget content requires access to
 the corresponding external services. Monitor widgets often check an internal

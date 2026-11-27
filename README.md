@@ -7,10 +7,9 @@
 [![Cloudflared](https://img.shields.io/badge/Cloudflared-Cloudflare%20Tunnel-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://github.com/cloudflare/cloudflared)
 [![AdGuard Home](https://img.shields.io/badge/AdGuard%20Home-DNS%20Filtering-68BC71?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/AdguardTeam/AdGuardHome)
 [![Nginx Proxy Manager](https://img.shields.io/badge/Nginx%20Proxy%20Manager-Reverse%20Proxy-009639?style=for-the-badge&logo=nginx&logoColor=white)](https://github.com/NginxProxyManager/nginx-proxy-manager)
-[![Nextcloud AIO](https://img.shields.io/badge/Nextcloud-AIO-0082C9?style=for-the-badge&logo=nextcloud&logoColor=white)](https://github.com/nextcloud/all-in-one)
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-Media%20Server-00A4DC?style=for-the-badge&logo=jellyfin&logoColor=white)](https://jellyfin.org/)
 
-> A self-hosted homelab example for Windows, macOS, and Linux, with 33 Compose service definitions covering media automation, local AI, subtitles, DNS, cloud storage, remote access, and monitoring. Adapt the example paths, networking, and hardware settings for your system using the platform guide below.
+> A self-hosted homelab example for Windows, macOS, and Linux, with 35 Compose service definitions covering media automation, photos, local AI, subtitles, DNS, remote access, and monitoring. Adapt the example paths, networking, and hardware settings for your system using the platform guide below.
 
 </div>
 
@@ -39,7 +38,7 @@
     - [Rename existing subtitle containers](#rename-existing-subtitle-containers)
     - [5. Configure Nginx Proxy Manager](#5-configure-nginx-proxy-manager)
     - [6. Configure Jellyfin Direct Access](#6-configure-jellyfin-direct-access)
-    - [7. Configure Nextcloud AIO](#7-configure-nextcloud-aio)
+    - [7. Configure Immich](#7-configure-immich)
     - [8. Set Up Cloudflare Tunnel](#8-set-up-cloudflare-tunnel)
   - [Environment Variables Reference](#environment-variables-reference)
   - [Docker API Access](#docker-api-access)
@@ -73,7 +72,7 @@ Replace the example domain, LAN address, timezone, credentials, and media folder
 - **Automated media pipeline** - Sonarr, Radarr, Bazarr, Prowlarr, qBittorrent, Tdarr, and Seerr for media requests.
 - **YouTube archiving** - [TubeArchivist](https://github.com/tubearchivist/tubearchivist) for self-hosted YouTube download, indexing, and management, backed by Elasticsearch and Redis.
 - **Local AI** - [Open WebUI](https://github.com/open-webui/open-webui) connected to host-installed [LM Studio](https://lmstudio.ai/) for local LLM inference; configure inference acceleration in LM Studio.
-- **Self-hosted cloud** - [Nextcloud All-in-One](https://github.com/nextcloud/all-in-one) manages the Nextcloud deployment.
+- **Private photo library** - Immich is available on the Docker host's loopback interface.
 - **Automation** - [n8n](https://github.com/n8n-io/n8n) for workflow automation.
 - **Local subtitles** - Subtitle Studio is a Rust web app that uses native whisper.cpp and FFmpeg, with optional translation and review through LM Studio.
 - **Subforge subtitle conversion** - An authenticated Rust dashboard and watcher export embedded tracks and supported sidecars as UTF-8 SRT. Image-track OCR uses the native Rust `ocr-rs`/MNN helper with bundled English (`en`), French (`fr`), and Arabic (`ar`) recognition models; the `0.4.4` CPU and CUDA images contain no Python or PaddlePaddle runtime.
@@ -89,7 +88,6 @@ Internet
   +-- Cloudflare Tunnel -> nginx-proxy-manager:80
   |                         |
   |                         +-- media / tools / n8n (Glance stays LAN-only)
-  |                         `-- AIO-managed Apache on host:11000
   |
   `-- DNS-only hostnames from CLOUDFLARE_DDNS_DOMAINS
        `-- Router: WAN 80 -> host 80, WAN 443 -> host 443 (or host 4443 for the alternate mapping)
@@ -109,8 +107,7 @@ Isolated docker-monitoring network
   `-- Glance / Portracker / Uptime Kuma -> docker-proxy:2375 -> Docker socket
 
 RustDesk HBBS/HBBR publish their own ports.
-Nextcloud AIO -> separate Unix socket proxy -> Docker socket
-Nextcloud AIO manages its own containers and networks.
+Immich -> host loopback :2283
 ```
 
 The `subforge` service joins `homelab` for its dashboard and configured media-server integrations. Dashboard Basic Authentication defaults to enabled and can be disabled with `CONVERTER_AUTH_ENABLED=false` in the ignored root `.env`; without login, keep Subforge on trusted localhost/private network access or behind an authenticating reverse proxy. Build the selected local CPU or CUDA image before starting it; Compose does not build or pull either image. Its UI defaults to `http://localhost:8100`; the host bind defaults to loopback.
@@ -148,8 +145,7 @@ The dashboard's host port `7575` belongs to `glance-live`; Glance itself stays o
 | **Media** | archivist-es / archivist-redis | `bbilly1/tubearchivist-es` / `redis` | - | TubeArchivist backends |
 | **AI** | [Open WebUI](https://github.com/open-webui/open-webui) | `ghcr.io/open-webui/open-webui:main` | 3001 | Local LLM interface; no GPU reservation |
 | **AI** | [SearxNG](https://github.com/searxng/searxng) | `searxng/searxng` | 8088 | Private metasearch engine |
-| **Cloud** | Nextcloud Docker proxy | Local build from `docker-proxy/aio/` | Unix socket only | Separate Docker API proxy for AIO lifecycle operations |
-| **Cloud** | [Nextcloud AIO](https://github.com/nextcloud/all-in-one) | `ghcr.io/nextcloud-releases/all-in-one` | 30917 (loopback) | Master interface; AIO provisions Apache separately on port 11000 |
+| **Photos** | [Immich](https://immich.app/) | `ghcr.io/immich-app/immich-server` | `127.0.0.1:2283` | Local host access with NVENC and CUDA support |
 | **Automation** | [n8n](https://github.com/n8n-io/n8n) | `n8nio/n8n` | 5678 | Workflow automation |
 | **Subtitles** | Subtitle Studio | Local Rust build from `subtitle-studio/` | 8099 | CPU-first transcription, local translation, and optional quality review |
 | **Tools** | [IT-Tools](https://github.com/CorentinTh/it-tools) | `corentinth/it-tools` | 8888 | Developer tools |
@@ -170,13 +166,13 @@ The stack is split into smaller Compose files under `./compose/`, grouped by ser
 | `compose/media.yml` | qBittorrent, Prowlarr, Sonarr, Radarr, Seerr, Bazarr, Subforge, Tdarr, MeTube, TubeArchivist, Redis, Elasticsearch |
 | `compose/ai.yml` | Open WebUI, SearxNG |
 | `compose/cloud-automation.yml` | n8n, Subtitle Studio, and its model/data volumes |
-| `compose/nextcloud-aio.yml` | Nextcloud AIO master container, its Unix socket Docker proxy, and named volumes |
+| `compose/immich.yml` | Immich, Valkey, PostgreSQL, and CUDA machine learning |
 | `compose/tools.yml` | IT-Tools, Stirling PDF |
 | `compose/remote.yml` | RustDesk HBBS/HBBR |
 
-Services that declare `homelab` can use service names such as `nginx-proxy-manager`, `unbound`, and `archivist-redis`. Glance, Portracker, and Uptime Kuma reach the read-only Docker proxy through `docker-monitoring`. Nextcloud AIO manages its own child containers and persistent Docker volumes.
+Services that declare `homelab` can use service names such as `nginx-proxy-manager`, `unbound`, and `archivist-redis`. Glance, Portracker, and Uptime Kuma reach the read-only Docker proxy through `docker-monitoring`. Immich uses a separate network and named volumes.
 
-Docker build exclusions are scoped to each build context: the repository-root `.dockerignore` applies only when the repository root is the context, while `subtitle-studio/.dockerignore` and `docker-proxy/aio/.dockerignore` control their own service builds. The root ignore file keeps repository-only secrets, agent/CI metadata, caches, dependencies, and runtime data out of root-context builds; it does not change what Git tracks. Git ignores the local Compose override names listed below and root-anchored service data directories, while preserving `.env.example`, lockfiles, `subtitle-studio/web/app.css`, `.codex/`, and `.github/`. Adding an ignore rule does not untrack a file already committed.
+Docker build exclusions are scoped to each build context. The repository-root `.dockerignore` applies only when the repository root is a build context, while component `.dockerignore` files control their own builds. The root ignore file excludes local secrets, metadata, caches, dependencies, and runtime data from root-context builds. Git ignores local Compose overrides and runtime data while preserving `.env.example` and project configuration. Adding an ignore rule does not untrack a committed file.
 
 Bind mounts beginning with `../` are relative to the included file in `compose/`, so application data is stored beside the root README. Most of those directories are intentionally ignored by Git. Jellyfin and LM Studio are host applications rather than Compose services.
 
@@ -185,7 +181,8 @@ Bind mounts beginning with `../` are relative to the included file in `compose/`
 - [Glance dashboard](glance/README.md): seven pages, including the Epic Games free-promotions widget, live qBittorrent/Jellyfin/Subforge widgets, LAN binding, API keys, and the Jellyfin counts helper.
 - [Subtitle Studio](subtitle-studio/README.md): Rust setup, model management, resource limits, translation, and development checks.
 - [Subforge subtitle conversion](subforge/README.md): responsive dashboard with optional Basic Authentication, watcher setup, media-server integrations, configuration, language handling, limitations, and native use.
-- [Memory budget guide](docs/memory-budget.md): selected Compose ceilings, Nextcloud AIO child limits, monitoring, and manual adjustment guidance.
+- [Immich guide](docs/immich.md): local-only access, NVIDIA acceleration, storage, backups, and migration.
+- [Memory budget guide](docs/memory-budget.md): selected Compose ceilings, monitoring, and manual adjustment guidance.
 
 ---
 
@@ -198,12 +195,12 @@ Before you begin, ensure you have the following installed on your host machine:
 | Docker Desktop / Docker Engine | Linux containers; use the runtime for your OS in the platform guide | [Install Docker](https://docs.docker.com/get-docker/) |
 | Docker Compose | Recent release supporting `include` and global overrides | [Include and overrides](https://docs.docker.com/compose/how-tos/multiple-compose-files/include/) |
 | Git | Any | [Install Git](https://git-scm.com/downloads) |
-| NVIDIA GPU support in Docker | Optional; required only for Subtitle Studio's CUDA override and GPU-enabled services | [NVIDIA container guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) |
+| NVIDIA GPU support in Docker | Required for the full default stack; Tdarr and Immich reserve NVIDIA GPU access. Also required for CUDA overrides. | [NVIDIA container guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) |
 | LM Studio | Host server on port 1234 for AI and subtitle translation/review | [lmstudio.ai](https://lmstudio.ai/) |
 | Jellyfin | Host server on port 8096 for playback and dashboard widgets | [Jellyfin downloads](https://jellyfin.org/downloads/server) |
 | Cloudflare account + domain | Needed for tunnel and DDNS services | [Cloudflare dashboard](https://dash.cloudflare.com/) |
 
-The base configuration reserves an NVIDIA GPU for Tdarr. Open WebUI uses its standard `main` image without a GPU reservation. Subtitle Studio and Subforge default to CPU; separate Compose overrides enable their optional CUDA images. Platform instructions below describe required adaptations; they are not a claim that every image and service has been tested on every CPU architecture.
+The default configuration reserves NVIDIA GPU access for Tdarr and Immich. Open WebUI uses its standard `main` image without a GPU reservation. Subtitle Studio and Subforge default to CPU; separate Compose overrides enable their optional CUDA images. On a host without NVIDIA support, use targeted startup commands and leave Tdarr and Immich out. Platform instructions below describe required adaptations; they are not a claim that every image and service has been tested on every CPU architecture.
 
 ## Platform Guide
 
@@ -281,16 +278,7 @@ Inspect the rendered model locally to confirm host paths, retained config mounts
 
 ### Optional CUDA services
 
-For macOS, or Windows/Linux without NVIDIA, keep Subtitle Studio and Subforge on their default CPU images. Their optional CUDA Compose files enable NVIDIA support on compatible hosts. Open WebUI already has no GPU reservation. Add the following to your local override to exclude Tdarr from ordinary startup:
-
-```yaml
-services:
-  tdarr:
-    profiles: [nvidia]
-    # Retain the volumes from your path override here.
-```
-
-Tdarr then starts only when you enable the `nvidia` profile or explicitly target the service. LM Studio's own acceleration is configured separately on the host.
+For macOS, or Windows/Linux without NVIDIA, keep Subtitle Studio and Subforge on their default CPU images. Their optional CUDA Compose files enable NVIDIA support on compatible hosts. Open WebUI already has no GPU reservation. Tdarr and Immich reserve NVIDIA GPU access, so leave them out of targeted service startup commands on hosts without NVIDIA GPU support. LM Studio's own acceleration is configured separately on the host.
 
 Subforge uses its locally built CPU image in the regular stack and does not require NVIDIA; its CUDA edition requires the separate CUDA Compose override and an NVIDIA-enabled host. After adapting the paths and validating the override, a non-GPU AI/tools example is:
 
@@ -299,11 +287,11 @@ docker compose -f docker-compose.yml -f compose.override.yaml config --quiet
 docker compose -f docker-compose.yml -f compose.override.yaml up -d open-webui it-tools
 ```
 
-This is a starting subset. Add DNS, media, tunnel, and cloud services only after supplying their settings and checking their image/platform support. A profile named `nvidia` is a hardware choice, not an OS choice; Linux and Windows can also use this non-GPU setup.
+This is a starting subset. Add DNS, media, tunnel, and photo services only after supplying their settings and checking image/platform support. This targeted startup pattern lets you choose services compatible with your host hardware.
 
 ### Host Networking and Permissions
 
-Docker Desktop provides [`host.docker.internal`](https://docs.docker.com/desktop/features/networking/networking-how-tos/#connect-a-container-to-a-service-on-the-host) for reaching host applications. On native Linux Engine, [`extra_hosts: ["host.docker.internal:host-gateway"]`](https://docs.docker.com/compose/how-tos/networking/#custom-dns-with-extra_hosts) maps that name to the host gateway. The base files already add it to Glance, the counts helper, Open WebUI, and the subtitle container; the override above adds it to Nginx Proxy Manager for Jellyfin and AIO proxy access.
+Docker Desktop provides [`host.docker.internal`](https://docs.docker.com/desktop/features/networking/networking-how-tos/#connect-a-container-to-a-service-on-the-host) for reaching host applications. On native Linux Engine, [`extra_hosts: ["host.docker.internal:host-gateway"]`](https://docs.docker.com/compose/how-tos/networking/#custom-dns-with-extra_hosts) maps that name to the host gateway. The base files already add it to Glance, the counts helper, Open WebUI, and the subtitle container; the override adds it to Nginx Proxy Manager for Jellyfin access.
 
 On Linux, a host API bound only to `127.0.0.1` cannot normally be reached through the Docker bridge gateway. Bind Jellyfin or LM Studio to an address reachable from the containers and permit the needed container traffic through the host firewall. From a native CPU Subtitle Studio process on the same host, use `http://127.0.0.1:1234/v1` instead of `host.docker.internal`. If Jellyfin runs in another container, attach it to the `homelab` network and adapt the proxy and dashboard targets to its service name.
 
@@ -311,7 +299,7 @@ Several media services set `PUID=1000` and `PGID=1000`. On Linux, use `id -u` an
 
 The Docker proxies and Portracker's `pid: host`, capabilities, and AppArmor setting refer to the Docker daemon's Linux environment. Under Docker Desktop, that is the Linux VM, so host metrics need not describe the physical Mac or Windows host. `DOCKER_SOCKET_SOURCE` defaults to `/var/run/docker.sock`; [rootless Docker](https://docs.docker.com/engine/security/rootless/tips/) and alternate daemon setups can use a different socket. Adapt the proxy socket settings using [Docker API access](#docker-api-access). Check for existing listeners on DNS/HTTP ports before starting AdGuard or Nginx Proxy Manager; binding the mapped ports must be supported by your runtime and host setup.
 
-The base files also use fixed `container_name` values, a network named `homelab`, and an explicitly named Nextcloud volume. For two copies on the same Docker engine, adapt those names and published ports as well as the Compose project name; `docker compose -p another-name` alone does not isolate them.
+The base files also use fixed `container_name` values and a network named `homelab`. For two copies on the same Docker engine, adapt those names and published ports as well as the Compose project name; `docker compose -p another-name` alone does not isolate them.
 
 ---
 
@@ -343,6 +331,11 @@ if [ ! -f .env ]; then cp .env.example .env; fi
 Run Compose commands from the repository root. The root file explicitly sets `env_file: .env` on each include to supply interpolation values. Create this file before validation or startup: passing `--env-file .env.example` alone does not replace the include declarations. This include setting does not inject the entire `.env` file into each container; services declare their container environment separately.
 
 See the [Environment Variables Reference](#environment-variables-reference) and the grouped entries in [`.env.example`](.env.example). Configure shared defaults, public links, internal API URLs, Cloudflare domains/tokens, dashboard branding/feeds, TubeArchivist, n8n, and subtitle paths. Keep your actual domains, addresses, API keys, and personal links in the ignored `.env` file.
+
+Before any default `docker compose up` command, set `IMMICH_DB_PASSWORD` in
+`.env`. Immich is part of the default stack and PostgreSQL requires its password.
+On hosts without NVIDIA support, use targeted startup commands and leave Immich
+and Tdarr out. The [Immich guide](docs/immich.md) covers local access and setup.
 
 Use the [portable path override](#portable-paths-and-local-overrides) to supply your own absolute media directories for Windows, macOS, or Linux while retaining container targets such as `/downloads`, `/tv`, and `/media`. For the Docker Subtitle Studio service, set `SUBTITLE_LIBRARY_DIR` to the library you want to expose and `SUBTITLE_MEDIA_DIR` to its writable export directory. The native Subtitle Studio recipe uses separate `*_ROOT` process environment variables.
 
@@ -433,7 +426,7 @@ docker compose up -d adguardhome unbound
 docker compose up -d sonarr radarr prowlarr qbittorrent
 ```
 
-Subtitle Studio builds and starts independently with `docker compose up -d --build subtitle-studio`, using CPU by default. The full `large-v3` NVIDIA profile requires the CUDA override for every build, download, start, and later Compose operation, plus `WHISPER_MODEL=large-v3`, `WHISPER_DEVICE=cuda`, and an increased Studio RAM ceiling. Its CUDA setup, service-rename migration, and targeted recovery for root-owned data volumes are documented in [the component guide](subtitle-studio/README.md). The UI is at `http://localhost:8099`; the guide covers model downloads and translation setup. The app has no authentication. `SUBTITLE_BIND_ADDRESS` defaults the native bind and Compose host publication to loopback. Every HTTP Host header must also match `SUBTITLE_ALLOWED_HOSTS`; add the actual hostname or IP in `.env` for deliberate remote access and restrict it to trusted clients.
+Subtitle Studio builds and starts independently with `docker compose up -d --build subtitle-studio`, using CPU by default. The full `large-v3` CUDA configuration requires the CUDA override for every build, download, start, and later Compose operation, plus `WHISPER_MODEL=large-v3`, `WHISPER_DEVICE=cuda`, and an increased Studio RAM ceiling. Its CUDA setup, service-rename migration, and targeted recovery for root-owned data volumes are documented in [the component guide](subtitle-studio/README.md). The UI is at `http://localhost:8099`; the guide covers model downloads and translation setup. The app has no authentication. `SUBTITLE_BIND_ADDRESS` defaults the native bind and Compose host publication to loopback. Every HTTP Host header must also match `SUBTITLE_ALLOWED_HOSTS`; add the actual hostname or IP in `.env` for deliberate remote access and restrict it to trusted clients.
 
 Subtitle Studio uses segment-only Whisper JSON to avoid invalid UTF-8 in unused token metadata. If an older image reports `Invalid Whisper JSON output`, rebuild the selected CPU/CUDA image and retry transcription; see the [transcription troubleshooting notes](subtitle-studio/README.md#whisper-json-failures).
 
@@ -454,7 +447,7 @@ docker compose --project-name homelab up -d --no-deps subtitle-studio subforge
 
 For a standard installation, run the Compose commands from the repository root with project name `homelab`; this preserves the Compose project identity and resolves the same physical volumes through their unchanged keys (`subtitle_data`, `subtitle_models`, and `subtitle_converter_data`). If inspection shows the existing containers use a custom project name, use that exact project name in every migration Compose command below instead of `homelab`. Check mount destinations, types, and names before stopping containers, and verify the volumes still exist after removal. For a CUDA build, include the matching `compose/subtitle-studio.cuda.yml` and/or `compose/subforge.cuda.yml` override on each applicable Compose command. Do not run `down -v` or `--remove-orphans` for this rename. In the ignored `.env`, update `GLANCE_SUBTITLE_STUDIO_INTERNAL_URL` and `GLANCE_SUBFORGE_INTERNAL_URL` if they point to the old service hosts; the new hosts are `subtitle-studio` and `subforge`. Existing `CONVERTER_*` settings are unchanged. `SUBTITLE_STUDIO_MEMORY_LIMIT` and `SUBTITLE_STUDIO_CPUS` are the canonical container ceilings; if they are unset, Compose still accepts legacy `SUBTITLE_WORKER_MEMORY_LIMIT` and `SUBTITLE_WORKER_CPUS` values, with the canonical names taking precedence when both are set.
 
-`docker compose down` leaves named volumes and bind-mounted data in place. Subtitle Studio uses named `subtitle_models` and `subtitle_data` volumes; Nextcloud AIO uses `nextcloud_aio_mastercontainer` and the proxy socket volume `nextcloud_aio_docker_socket`, and manages additional volumes itself. Keep those volumes and the ignored application directories when moving or restoring the stack.
+`docker compose down` leaves named volumes and bind-mounted data in place. Subtitle Studio uses named `subtitle_models` and `subtitle_data` volumes. Immich uses named database and model-cache volumes. Keep the relevant volumes and ignored application directories when moving or restoring the stack.
 
 ### 5. Configure Nginx Proxy Manager
 
@@ -480,117 +473,16 @@ Cloudflare DDNS updates the domains listed in `CLOUDFLARE_DDNS_DOMAINS` using `C
 
 Traffic follows: `Internet -> your router/forwarding -> Nginx Proxy Manager -> Jellyfin`. Forwarding is independent of the host OS. For direct AI access, create the AI proxy host pointing to `open-webui:8080` and attach its TLS certificate. On native Linux, use the host-gateway mapping described in the platform guide for host-installed Jellyfin.
 
-### 7. Configure Nextcloud AIO
+### 7. Configure Immich
 
-Nextcloud AIO is defined in [compose/nextcloud-aio.yml](compose/nextcloud-aio.yml).
-Its separate `nextcloud-docker-proxy` is built from
-[docker-proxy/aio/Dockerfile](docker-proxy/aio/Dockerfile). The proxy
-uses `network_mode: none` and exposes a Unix socket through the named volume
-`nextcloud_aio_docker_socket`. AIO mounts that volume at `/var/run` and connects
-to the proxy socket at `/var/run/docker.sock`; it does not mount the host socket.
-The volume is writable because AIO also creates runtime sockets in `/var/run`.
-Its `nocopy: true` mount option prevents Docker from copying AIO's `/var/run`
-image contents over the ownership seeded by the proxy on a fresh volume.
-
-For a fresh installation, start the proxy first to create the volume, then
-inspect its daemon-side mount path. These commands work in PowerShell and Unix
-terminals; include your local `-f` override flags if configured:
-
-```shell
-docker compose up -d --build nextcloud-docker-proxy
-docker volume inspect nextcloud_aio_docker_socket --format '{{ .Mountpoint }}'
-```
-
-Set `AIO_PROXY_SOCKET_PATH` in `.env` to the returned mountpoint with
-`/docker.sock` appended. Its default is
-`/var/lib/docker/volumes/nextcloud_aio_docker_socket/_data/docker.sock`. This is
-a path on the **Docker daemon's Linux filesystem**, including the Linux VM when
-using Docker Desktop; it is not a Windows or macOS host path. A nondefault
-Docker data root or rootless daemon may produce a different mountpoint. AIO
-uses this daemon-side path for socket mounts in its update and HaRP/legacy proxy
-containers, so those Docker clients also connect through the proxy. `DOCKER_SOCKET_SOURCE` separately selects the real daemon socket mounted
-by the proxy.
-
-Check the socket's group as seen inside the proxy container:
-
-```shell
-docker compose exec nextcloud-docker-proxy stat -c '%g' /var/run/docker.sock
-```
-
-Set `DOCKER_SOCKET_GID` to that numeric group in `.env` and recreate the proxy
-if the value differs. Docker Desktop commonly reports `0`; native Linux often
-uses the host socket's group, but rootless Docker and user-namespace mappings
-can change the group seen inside the container. This in-container check is the
-reliable value for the proxy. Do not change ownership or permissions on the
-real daemon socket.
-
-For a fresh installation, after updating `.env`, start AIO. For an existing
-installation, follow [the one-time proxy socket migration](#existing-installation-migration)
-first; that procedure starts the proxy and AIO master when it is complete.
-
-```shell
-docker compose up -d nextcloud-aio-mastercontainer
-```
-
-Open the management interface at `https://localhost:30917`; its host port is
-bound to `127.0.0.1`. The master container is outside `homelab`. AIO creates its
-own supporting containers, networks, and volumes.
-
-The management proxy runs as UID `99`, GID `33`, with no Linux capabilities.
-It uses `network_mode: none`, so it is isolated from Compose networks and has no
-published TCP port; container loopback remains available. Its Unix socket is
-mode `660`, owned by `99:33`, under a
-mode `2770` proxy directory. `DOCKER_SOCKET_GID` adds the numeric group that can
-read the daemon socket as seen inside the proxy container; Docker Desktop
-commonly reports `0`. Use the in-container `stat` command above, especially with
-rootless Docker, user namespaces, or a custom `DOCKER_SOCKET_SOURCE`. Do not
-change ownership or permissions on the host daemon socket.
-
-The management proxy permits the `BUILD`, `CONTAINERS`, `EXEC`, `IMAGES`, `INFO`,
-`NETWORKS`, and `VOLUMES` endpoint groups, with `POST=1` for lifecycle writes.
-Its client and server timeouts are one hour to accommodate long AIO shutdowns.
-This access is separate from the read-only monitoring proxy. The full AIO
-installation, backup, restore, and update lifecycle has not been tested with
-this proxy configuration.
-
-#### Existing installation migration
-
-Migrate the proxy socket volume once after backing it up. First use **Stop containers** in the AIO interface and wait for
-all children to stop. Then stop the master and proxy, rebuild the proxy, and
-confirm the named volume exists:
-
-```shell
-docker compose stop nextcloud-aio-mastercontainer nextcloud-docker-proxy
-docker compose build nextcloud-docker-proxy
-docker volume inspect nextcloud_aio_docker_socket
-```
-
-Run this one-off ownership repair against only the proxy volume. It adjusts the
-proxy directory and socket ownership/mode; it does not recursively change AIO's
-PHP or runtime files:
-
-```shell
-docker run --rm --network none --user 0:33 --cap-drop ALL --cap-add CHOWN --cap-add FOWNER --security-opt no-new-privileges --mount type=volume,source=nextcloud_aio_docker_socket,target=/proxy --entrypoint sh tecnativa/docker-socket-proxy:v0.5.0 -c 'chown 99:33 /proxy && chmod 2770 /proxy && if [ -S /proxy/docker.sock ]; then chown 99:33 /proxy/docker.sock && chmod 660 /proxy/docker.sock; fi'
-```
-
-Start the rebuilt proxy and AIO master, wait for the proxy health check, then
-use **Start containers** in AIO to recreate the children with the new proxy
-socket:
-
-```shell
-docker compose up -d nextcloud-docker-proxy nextcloud-aio-mastercontainer
-```
- AIO [recreates stopped children when starting them](https://github.com/nextcloud/all-in-one/blob/main/php/src/Controller/DockerController.php#L26-L44),
-which reconnects their socket mounts. After a later proxy restart or recreation,
-children with socket file mounts can retain an old socket inode; repeat the
-AIO **Stop containers** → wait → **Start containers** sequence after the proxy
-is healthy. Restarting a child alone retains its configured socket source.
-
-`APACHE_PORT=11000` and `APACHE_IP_BINDING=0.0.0.0` configure the Apache endpoint
-created by AIO after setup; the master does not directly publish that port.
-For Nginx Proxy Manager, use a reachable host endpoint such as
-`host.docker.internal:11000` and the platform guide's host-gateway mapping on
-native Linux. Configure administrator credentials through AIO's setup interface.
+Immich starts with the default Compose stack and publishes host port `2283` on
+`127.0.0.1` only. Open `http://localhost:2283` on the Docker host. Set
+`IMMICH_DB_PASSWORD` in the ignored `.env` before starting the stack. Validate
+with `docker compose config --quiet`. The regular `docker compose up -d` and the
+daily update script include Immich. To start Immich and its dependencies alone,
+use `docker compose up -d immich-server`. The [Immich guide](docs/immich.md)
+covers GPU prerequisites, migration from the former Tailscale setup, backups,
+storage, and exposure checks.
 
 ### 8. Set Up Cloudflare Tunnel
 
@@ -622,14 +514,15 @@ edits to deployment addresses in the dashboard YAML.
 | Glance LAN access and live updates | `GLANCE_BIND_ADDRESS` controls host publication of port `7575` and defaults to `127.0.0.1`; use the host's LAN interface address in private `.env` for LAN clients. Compose adds that address to the live gateway's host allowlist; add any LAN DNS hostname used in the browser to `GLANCE_LIVE_ALLOWED_HOSTS`. `GLANCE_LIVE_QBITTORRENT_INTERVAL` defaults to 2 seconds; `GLANCE_LIVE_JELLYFIN_INTERVAL` to 5 seconds; `GLANCE_LIVE_JELLYFIN_WS` enables Jellyfin WebSocket updates with REST reconciliation/fallback. Optional `QBITTORRENT_USERNAME` and `QBITTORRENT_PASSWORD` supply relay credentials; leave both blank when qBittorrent's network whitelist permits access. The relay accepts qBittorrent's HTTP 204 empty login response and the legacy HTTP 200 `Ok.` response. Recreate `glance-live` after changing its credentials. |
 | Private credentials | Cloudflare tokens and `CLOUDFLARE_DDNS_DOMAINS`; Jellyfin, Sonarr, Radarr, Bazarr, and Seerr API keys; optional qBittorrent username/password for the live relay; TubeArchivist username/password and its Elasticsearch password. Fill only the integrations you use. |
 | Subforge Glance widget | `CONVERTER_WIDGET_TOKEN` is an optional, dedicated read-only bearer token shared with `glance-live` and Subforge; blank disables the widget stream. Set a private random token of 32–256 characters in `.env` to enable the widget. |
-| Docker API proxies | `DOCKER_SOCKET_SOURCE` selects the daemon-side socket mounted only by the proxies. `DOCKER_SOCKET_GID` selects the socket's numeric group as seen inside the unprivileged AIO proxy (Docker Desktop commonly reports `0`). `GLANCE_DOCKER_HOST` selects the monitoring proxy. `AIO_PROXY_SOCKET_PATH` identifies the daemon-side Nextcloud proxy socket used by AIO-managed child containers. See [Docker API access](#docker-api-access). |
+| Docker API proxy | `DOCKER_SOCKET_SOURCE` selects the daemon-side socket mounted only by the monitoring proxy. `GLANCE_DOCKER_HOST` selects its endpoint. See [Docker API access](#docker-api-access). |
+| Immich | `IMMICH_DB_PASSWORD` sets the PostgreSQL password; `IMMICH_VERSION` defaults to `v3.4.2`; and `IMMICH_UPLOAD_LOCATION` selects the media directory. See [Configure Immich](#7-configure-immich). |
 | Internal service base URLs | `JELLYFIN_INTERNAL_URL`, the media API URLs, and `GLANCE_*_INTERNAL_URL` values are reachable from containers, with no trailing slash. They control dashboard checks, APIs, and the library-count helper independently of browser links. |
 | Glance appearance | `GLANCE_APP_NAME`, `GLANCE_LOGO_TEXT`, and `GLANCE_WEATHER_LOCATION` replace example branding and weather. |
 | Public external bookmarks and search providers | `GLANCE_*_URL` values customize external links and search shortcuts. `GLANCE_EPIC_FREE_GAMES_API_URL` selects the public Epic Games promotions feed and its locale/country availability; it needs no API key. |
 | Glance public RSS feed sources | `GLANCE_*_FEED_URL` values customize RSS sources. |
 | Selected workload ceilings | `OPEN_WEBUI_MEMORY_LIMIT`, `SUBTITLE_STUDIO_MEMORY_LIMIT`, `SUBTITLE_STUDIO_CPUS`, `STIRLING_PDF_MEMORY_LIMIT`, `ARCHIVIST_ES_MEMORY_LIMIT`, and `CONVERTER_MEMORY_LIMIT` cap individual containers. Subtitle Studio also accepts the legacy `SUBTITLE_WORKER_MEMORY_LIMIT` and `SUBTITLE_WORKER_CPUS` names when the new settings are unset. These are not host RAM reservations; see the [memory budget guide](docs/memory-budget.md). |
 | Media paths | `EXAMPLE_MEDIA_ROOT` supports the portable override example. `SUBTITLE_MEDIA_DIR` and `SUBTITLE_LIBRARY_DIR` choose the worker's writable output and read-only source mounts. Use absolute paths for your OS. |
-| Subtitle models and local inference | `WHISPER_MODEL`, `WHISPER_DEVICE`, `WHISPER_LOCAL_FILES_ONLY`, `SUBTITLE_MODEL_DOWNLOAD_TIMEOUT`, `SUBTITLE_CPU_THREADS`, chunk/process and queue limits, and LLM variables configure transcription and translation/review. Defaults use `small-q5_1`, CPU, two threads, and explicit model downloads. The optional full `large-v3` NVIDIA profile is documented in the [Subtitle Studio guide](subtitle-studio/README.md). `SUBTITLE_BIND_ADDRESS` defaults the native bind and Docker host publication to loopback; `SUBTITLE_ALLOWED_HOSTS` lists accepted HTTP Host names and IPs. |
+| Subtitle models and local inference | `WHISPER_MODEL`, `WHISPER_DEVICE`, `WHISPER_LOCAL_FILES_ONLY`, `SUBTITLE_MODEL_DOWNLOAD_TIMEOUT`, `SUBTITLE_CPU_THREADS`, chunk/process and queue limits, and LLM variables configure transcription and translation/review. Defaults use `small-q5_1`, CPU, two threads, and explicit model downloads. The optional full `large-v3` CUDA configuration is documented in the [Subtitle Studio guide](subtitle-studio/README.md). `SUBTITLE_BIND_ADDRESS` defaults the native bind and Docker host publication to loopback; `SUBTITLE_ALLOWED_HOSTS` lists accepted HTTP Host names and IPs. |
 
 `HOMELAB_URL` contains a scheme and host without a port or trailing slash; Glance
 appends ports for shared-host links. A localhost public URL works for a browser
@@ -639,9 +532,8 @@ Public URL settings do not create DNS records, certificates, or tunnel routes.
 After changing container environment variables, recreate the affected services
 with `docker compose up -d --force-recreate <service-name>`. A plain restart
 retains the old container environment. If using a local override, include the
-same `-f docker-compose.yml -f compose.override.yaml` flags. Configure Nextcloud
-and AdGuard through their setup interfaces; the template does not supply their
-administrator credentials.
+same `-f docker-compose.yml -f compose.override.yaml` flags. Configure AdGuard
+through its setup interface; the template does not supply administrator credentials.
 
 ---
 
@@ -673,22 +565,20 @@ lists containers and its monitors inspect containers, so the proxy enables the
 `CONTAINERS` endpoint group. See the [Uptime Kuma Docker Host implementation](https://github.com/louislam/uptime-kuma/blob/2.5.5/server/docker.js)
 and [Docker monitor implementation](https://github.com/louislam/uptime-kuma/blob/2.5.5/server/model/monitor.js).
 
-Nextcloud AIO uses a separate proxy for the lifecycle operations needed to create
-and manage its child containers. See its [setup section](#7-configure-nextcloud-aio)
-for the proxy socket and daemon-path configuration. Only the two proxy services
-mount `DOCKER_SOCKET_SOURCE`; applications connect to a proxy endpoint.
+Only the monitoring proxy mounts `DOCKER_SOCKET_SOURCE`; applications connect to its restricted endpoint.
 
 ---
 
 ## Port Reference
 
-These are host ports unless explicitly marked AIO-managed. Compose mappings without a host address publish on all interfaces; `30917` is bound to loopback, and dashboard ports `7575`, `8099`, and `8100` default to loopback through their `*_BIND_ADDRESS` settings. The read-only Docker proxy listens on container port `2375` only and has no published host port. Jellyfin's `8096` listener belongs to the separately installed host application.
+These are host ports. Compose mappings without a host address publish on all interfaces. Dashboard ports `7575`, `8099`, `8100`, and Immich's `2283` bind to loopback. The read-only Docker proxy listens on container port `2375` only and has no published host port. Jellyfin's `8096` listener belongs to the separately installed host application.
 
 | Port | Protocol | Service |
 |------|----------|---------|
 | 53 | TCP/UDP | AdGuard Home (DNS) |
 | 80 | TCP | Nginx Proxy Manager (HTTP and ACME) |
 | 81 | TCP | Nginx Proxy Manager (Admin UI) |
+| 2283 | TCP, loopback only | Immich web interface |
 | 784 | UDP | AdGuard Home encrypted DNS mapping |
 | 853 | TCP/UDP | AdGuard Home encrypted DNS mapping |
 | 3000 | TCP | AdGuard Home first-run setup UI |
@@ -719,10 +609,8 @@ These are host ports unless explicitly marked AIO-managed. Compose mappings with
 | 8888 | TCP | IT-Tools |
 | 8989 | TCP | Sonarr |
 | 9696 | TCP | Prowlarr |
-| 11000 | TCP, AIO-managed | Nextcloud Apache endpoint after AIO setup |
 | 21115-21119 | TCP | RustDesk rendezvous, relay, and WebSocket ports |
 | 21116 | UDP | RustDesk |
-| 30917 | TCP, loopback only | Nextcloud AIO management interface |
 | 47028 | TCP | Uptime Kuma |
 | 48537 | TCP | Stirling PDF |
 
@@ -840,7 +728,7 @@ After adding lists, enable them in AdGuard Home and check the query log to confi
 
 ## Dashboard and Public URLs
 
-Set browser destinations through the `*_PUBLIC_URL` group in [`.env.example`](.env.example), including `GLANCE_PUBLIC_URL`, `JELLYFIN_PUBLIC_URL`, `N8N_PUBLIC_URL`, `OPEN_WEBUI_PUBLIC_URL`, `NEXTCLOUD_PUBLIC_URL`, and `IT_TOOLS_PUBLIC_URL`. For Glance on other LAN devices, use a reachable LAN URL in your ignored `.env` and bind `GLANCE_BIND_ADDRESS` to the host's LAN interface. The dashboard has no authentication and is intended for LAN access; do not create a public tunnel route, WAN port forward, or externally reachable proxy host for it. The template uses generic local examples. Internal `*_INTERNAL_URL` values must be reachable from the service containers.
+Set browser destinations through the `*_PUBLIC_URL` group in [`.env.example`](.env.example), including `GLANCE_PUBLIC_URL`, `JELLYFIN_PUBLIC_URL`, `N8N_PUBLIC_URL`, `OPEN_WEBUI_PUBLIC_URL`, and `IT_TOOLS_PUBLIC_URL`. Immich uses `http://localhost:2283` on the Docker host and does not use a public URL variable. For Glance on other LAN devices, use a reachable LAN URL in your ignored `.env` and bind `GLANCE_BIND_ADDRESS` to the host's LAN interface. The dashboard has no authentication and is intended for LAN access; do not create a public tunnel route, WAN port forward, or externally reachable proxy host for it. The template uses generic local examples. Internal `*_INTERNAL_URL` values must be reachable from the service containers.
 
 `HOMELAB_URL` supplies the common scheme/host used by dashboard links that append a service port. Public URLs and internal health checks are independent: a successful container check does not prove a public DNS, tunnel, or reverse-proxy route works. Keep personal deployment details in `.env` rather than in Markdown or shared YAML.
 
@@ -887,7 +775,7 @@ Subtitle Studio can archive completed or inactive job records when its saved-job
 
 The Glance YAML and assets are mounted read-only from `glance/config`; its [guide](glance/README.md) documents configuration changes, Rust gateway checks, resource ceilings, and widget troubleshooting. Subtitle Studio's [guide](subtitle-studio/README.md) includes Rust checks and the command to rebuild the checked-in Tailwind CSS. The [Subforge guide](subforge/README.md) documents Rust Cargo tests/builds, native use, legacy state compatibility, and optional OCR. Rebuild Subtitle Studio after changing Rust source or bundled web files.
 
-Application runtime data, API credentials, proxy hosts, certificates, router forwarding, LM Studio models, and Nextcloud's child containers are not fully represented by the tracked files. A successful Compose configuration check verifies the service definitions; use service logs and the component guides to verify your local deployment.
+Application runtime data, API credentials, proxy hosts, certificates, router forwarding, LM Studio models, and other host-specific state are not fully represented by the tracked files. A successful Compose configuration check verifies service definitions; use service logs and the component guides to verify deployment behavior.
 
 ---
 
@@ -932,7 +820,7 @@ This homelab would not be possible without these amazing open-source projects:
 | MeTube | [alexta69/metube](https://github.com/alexta69/metube) |
 | Open WebUI | [open-webui/open-webui](https://github.com/open-webui/open-webui) |
 | SearxNG | [searxng/searxng](https://github.com/searxng/searxng) |
-| Nextcloud AIO | [nextcloud/all-in-one](https://github.com/nextcloud/all-in-one) |
+| Immich | [immich-app/immich](https://github.com/immich-app/immich) |
 | n8n | [n8n-io/n8n](https://github.com/n8n-io/n8n) |
 | whisper.cpp | [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp) |
 | Tailwind CSS | [tailwindlabs/tailwindcss](https://github.com/tailwindlabs/tailwindcss) |

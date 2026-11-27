@@ -5,6 +5,8 @@ include:
     env_file: .env
   - path: compose/media.yml
     env_file: .env
+  - path: compose/immich.yml
+    env_file: .env
   - path: compose/ai.yml
     env_file: .env
   - path: compose/cloud-automation.yml

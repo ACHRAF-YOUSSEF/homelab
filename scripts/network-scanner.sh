@@ -27,28 +27,21 @@ if docker exec adguardhome cat /etc/dnsmasq.conf 2>/dev/null | grep -i "server";
 fi
 echo "" >> "$LOG_FILE"
 
-# 3. Check Nextcloud AIO for device discovery status
-if docker exec nextcloud-aio-mastercontainer cat /app/nextcloud-aio/core-configuration.yml 2>/dev/null | grep -i "device-discovery\|network"; then
-    echo "--- Device Discovery Status ---" >> "$LOG_FILE"
-    docker exec nextcloud-aio-mastercontainer cat /app/nextcloud-aio/core-configuration.yml 2>/dev/null | grep -A5 -B5 "network" >> "$LOG_FILE" || true
-fi
-echo "" >> "$LOG_FILE"
-
-# 4. Uptime Kuma monitors
+# 3. Uptime Kuma monitors
 if docker exec uptime-kuma curl -s http://localhost:3001/api/status 2>/dev/null > /tmp/kuma-status.json; then
     echo "--- Monitored Devices (Uptime Kuma) ---" >> "$LOG_FILE"
     docker exec uptime-kuma cat /tmp/kuma-status.json 2>/dev/null | python3 -m json.tool 2>/dev/null | grep -E '"hostname":|"ip_address"' >> "$LOG_FILE" || true
 fi
 echo "" >> "$LOG_FILE"
 
-# 5. Local network info from container
+# 4. Local network info from container
 if docker exec subtitle-studio cat /etc/resolv.conf 2>/dev/null; then
     echo "--- Current Network Interface ---" >> "$LOG_FILE"
     docker exec subtitle-studio cat /etc/resolv.conf >> "$LOG_FILE" || true
 fi
 echo "" >> "$LOG_FILE"
 
-# 6. Summary
+# 5. Summary
 echo "=== DISCOVERY SUMMARY ===" >> "$LOG_FILE"
 DOCKER_CONTAINERS=$(docker ps -q --format "{{.Names}}" 2>/dev/null | wc -l)
 echo "Active Docker Containers: $DOCKER_CONTAINERS" >> "$LOG_FILE"
