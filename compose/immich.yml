@@ -9,7 +9,7 @@ services:
       REDIS_HOSTNAME: immich-valkey
       TZ: ${TZ:-Etc/UTC}
     ports:
-      - "127.0.0.1:2283:2283"
+      - "2283:2283"
     volumes:
       - "${IMMICH_UPLOAD_LOCATION:-../immich-data/upload}:/data"
     depends_on:
