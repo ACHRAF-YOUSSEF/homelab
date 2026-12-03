@@ -146,7 +146,7 @@ The dashboard's host port `7575` belongs to `glance-live`; Glance itself stays o
 | **AI** | [Open WebUI](https://github.com/open-webui/open-webui) | `ghcr.io/open-webui/open-webui:main` | 3001 | Local LLM interface; no GPU reservation |
 | **AI** | [SearxNG](https://github.com/searxng/searxng) | `searxng/searxng` | 8088 | Private metasearch engine |
 | **Photos** | [Immich](https://immich.app/) | `ghcr.io/immich-app/immich-server` | `127.0.0.1:2283` | Local host access with NVENC and CUDA support |
-| **Automation** | [n8n](https://github.com/n8n-io/n8n) | `n8nio/n8n` | 5678 | Workflow automation |
+| **Automation** | [n8n](https://github.com/n8n-io/n8n) | `n8nio/n8n` | 5678 | Workflow automation with a 2 GiB container memory ceiling |
 | **Subtitles** | Subtitle Studio | Local Rust build from `subtitle-studio/` | 8099 | CPU-first transcription, local translation, and optional quality review |
 | **Tools** | [IT-Tools](https://github.com/CorentinTh/it-tools) | `corentinth/it-tools` | 8888 | Developer tools |
 | **Tools** | [Stirling PDF](https://github.com/Stirling-Tools/Stirling-PDF) | `stirlingtools/stirling-pdf` | 48537 | PDF tools |

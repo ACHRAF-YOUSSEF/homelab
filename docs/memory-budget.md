@@ -15,7 +15,9 @@ application bounds reduce unbounded growth but do not guarantee a particular
 working set or host capacity; oversized or failed upstream updates mark the
 topic stale and preserve its last valid snapshot.
 
-The checked-in `mem_limit` values across the Compose files sum to **16,256 MiB (15.875 GiB)**. Immich starts with the default stack but has no configured memory ceilings, so its workloads are not included in this sum. This is a configured upper bound, not expected usage or a safe host-RAM recommendation. The Compose total changes if you edit the limits.
+The checked-in `mem_limit` values across the Compose files sum to **17,792 MiB (17.375 GiB)**. Immich starts with the default stack but has no configured memory ceilings, so its workloads are not included in this sum. This is a configured upper bound, not expected usage or a safe host-RAM recommendation. The Compose total changes if you edit the limits.
+
+n8n has a 2 GiB Compose memory ceiling to give its Node.js heap room during startup and workflow execution. Check startup readiness at `http://localhost:5678/healthz/readiness` and compare its workload memory use with `docker stats --no-stream n8n`.
 
 The Rust `jellyfin-counts-cache` has configured ceilings of 64 MiB, 0.25 CPU,
 and 32 processes. It uses no GPU, runs as UID/GID `1000:1000`, and has a
