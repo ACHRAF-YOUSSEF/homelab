@@ -98,7 +98,7 @@ docker compose up -d --build subtitle-studio
 
 Open <http://localhost:8099>. Select a video, audio track, source language, model, and optional target languages. Translation and quality review use the configured LM Studio compatible API. Source-only transcription does not require an LLM endpoint. The app has no authentication; keep it on loopback or restrict access to trusted clients.
 
-The server checks every HTTP `Host` header against `SUBTITLE_ALLOWED_HOSTS` to reduce DNS rebinding risk. Its default allowlist is `localhost,127.0.0.1,::1,subtitle-studio,subtitle-worker`; the former service alias remains accepted for compatibility. Access through another hostname or IP requires adding that exact name or address to the comma-separated setting in `.env`; a non-loopback bind by itself does not allow that Host. Only list names or addresses through which trusted clients should reach the app.
+The server checks every HTTP `Host` header against `SUBTITLE_ALLOWED_HOSTS` to reduce DNS rebinding risk. The default allowlist is `localhost,127.0.0.1,::1,subtitle-studio,subtitle-worker`, including the former service alias for compatibility. Add the hostname or IP your trusted clients send to the comma-separated setting in `.env`. The CPU and CUDA healthchecks connect directly to the app and use a Host it already accepts. A custom allowlist can omit `localhost`.
 
 The default service requires no GPU. On a supported NVIDIA host, the optional CUDA build is provided by `compose/subtitle-studio.cuda.yml`. The override both builds the CUDA-capable image and requests one GPU; merely setting `WHISPER_DEVICE=cuda` on the default image is insufficient:
 

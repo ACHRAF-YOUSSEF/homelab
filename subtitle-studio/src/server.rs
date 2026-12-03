@@ -2,7 +2,7 @@ use crate::{App, View, config, media, pipeline, valid_id};
 use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
-    net::{TcpListener, TcpStream},
+    net::{Ipv6Addr, TcpListener, TcpStream},
     sync::{
         Arc, Mutex, OnceLock,
         atomic::{AtomicUsize, Ordering},
@@ -218,10 +218,7 @@ fn mutation_allowed(request: &Request) -> bool {
     })
 }
 
-fn trusted_host(config: &config::Config, request: &Request) -> bool {
-    let Some(authority) = request.header("host") else {
-        return false;
-    };
+fn trusted_host(config: &config::Config, authority: &str) -> bool {
     let Ok(url) = url::Url::parse(&format!("http://{authority}")) else {
         return false;
     };
@@ -251,7 +248,10 @@ fn handle(
     request: &Request,
     streams: &Arc<AtomicUsize>,
 ) -> Result<(), String> {
-    if !trusted_host(&app.config, request) {
+    if !request
+        .header("host")
+        .is_some_and(|authority| trusted_host(&app.config, authority))
+    {
         return json_response(
             stream,
             403,
@@ -625,18 +625,32 @@ pub fn serve(app: Arc<App>) -> Result<(), String> {
 }
 
 pub fn healthcheck(config: &config::Config) -> Result<(), String> {
-    let host = if config.bind_address == "0.0.0.0" || config.bind_address == "::" {
-        "127.0.0.1"
-    } else {
-        &config.bind_address
+    let connect_host = match config.bind_address.as_str() {
+        "0.0.0.0" => "127.0.0.1",
+        "::" => "::1",
+        address => address,
     };
-    let mut stream = TcpStream::connect((host, config.port)).map_err(|_| "Server unavailable")?;
+    let authority = std::iter::once("localhost")
+        .chain(config.allowed_hosts.iter().map(String::as_str))
+        .chain(std::iter::once(config.bind_address.as_str()))
+        .filter(|host| host.bytes().all(|byte| byte.is_ascii_graphic()))
+        .map(|host| {
+            if host.parse::<Ipv6Addr>().is_ok() {
+                format!("[{host}]")
+            } else {
+                host.to_owned()
+            }
+        })
+        .find(|authority| trusted_host(config, authority))
+        .ok_or("No trusted Host header available for healthcheck")?;
+    let mut stream =
+        TcpStream::connect((connect_host, config.port)).map_err(|_| "Server unavailable")?;
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
         .map_err(|_| "Could not set timeout")?;
     write!(
         stream,
-        "GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+        "GET /api/health HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n"
     )
     .map_err(|_| "Server unavailable")?;
     let mut body = String::new();

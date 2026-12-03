@@ -428,6 +428,8 @@ docker compose up -d sonarr radarr prowlarr qbittorrent
 
 Subtitle Studio builds and starts independently with `docker compose up -d --build subtitle-studio`, using CPU by default. The full `large-v3` CUDA configuration requires the CUDA override for every build, download, start, and later Compose operation, plus `WHISPER_MODEL=large-v3`, `WHISPER_DEVICE=cuda`, and an increased Studio RAM ceiling. Its CUDA setup, service-rename migration, and targeted recovery for root-owned data volumes are documented in [the component guide](subtitle-studio/README.md). The UI is at `http://localhost:8099`; the guide covers model downloads and translation setup. The app has no authentication. `SUBTITLE_BIND_ADDRESS` defaults the native bind and Compose host publication to loopback. Every HTTP Host header must also match `SUBTITLE_ALLOWED_HOSTS`; add the actual hostname or IP in `.env` for deliberate remote access and restrict it to trusted clients.
 
+The CPU and CUDA healthchecks connect directly to Subtitle Studio and send a Host accepted by the app, including when a custom allowlist omits `localhost`.
+
 Subtitle Studio uses segment-only Whisper JSON to avoid invalid UTF-8 in unused token metadata. If an older image reports `Invalid Whisper JSON output`, rebuild the selected CPU/CUDA image and retry transcription; see the [transcription troubleshooting notes](subtitle-studio/README.md#whisper-json-failures).
 
 ### Rename existing subtitle containers

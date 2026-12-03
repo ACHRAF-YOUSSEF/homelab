@@ -21,6 +21,10 @@ impl Drop for Server {
 }
 impl Server {
     fn start() -> Self {
+        Self::start_with_hosts("127.0.0.1", None)
+    }
+
+    fn start_with_hosts(bind_address: &str, allowed_hosts: Option<&str>) -> Self {
         let root = tempfile::tempdir().unwrap();
         for path in [
             "library",
@@ -51,24 +55,21 @@ impl Server {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         drop(listener);
-        let mut command = Command::new(env!("CARGO_BIN_EXE_subtitle-studio"));
+        let mut command = subtitle_studio_command();
         command
             .arg("serve")
-            .env_clear()
             .env("SUBTITLE_LIBRARY_ROOT", root.path().join("library"))
             .env("SUBTITLE_OUTPUT_ROOT", root.path().join("output"))
             .env("SUBTITLE_DATA_ROOT", root.path().join("data"))
             .env("WHISPER_MODEL_ROOT", root.path().join("models"))
-            .env("SUBTITLE_BIND_ADDRESS", "127.0.0.1")
+            .env("SUBTITLE_BIND_ADDRESS", bind_address)
             .env("SUBTITLE_PORT", port.to_string())
             .env("SUBTITLE_MAX_CLIENTS", "4")
             .env("SUBTITLE_MAX_STREAMS", "1")
             .stdout(Stdio::null())
             .stderr(Stdio::null());
-        for key in ["PATH", "SystemRoot", "WINDIR"] {
-            if let Some(value) = std::env::var_os(key) {
-                command.env(key, value);
-            }
+        if let Some(allowed_hosts) = allowed_hosts {
+            command.env("SUBTITLE_ALLOWED_HOSTS", allowed_hosts);
         }
         let child = command.spawn().unwrap();
         let mut server = Self {
@@ -109,6 +110,48 @@ impl Server {
             status,
             response.split_once("\r\n\r\n").unwrap().1.to_string(),
         )
+    }
+}
+
+fn subtitle_studio_command() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_subtitle-studio"));
+    command.env_clear();
+    for key in ["PATH", "SystemRoot", "WINDIR"] {
+        if let Some(value) = std::env::var_os(key) {
+            command.env(key, value);
+        }
+    }
+    command
+}
+
+#[test]
+fn healthcheck_uses_an_allowed_host_with_a_wildcard_bind() {
+    for (allowed_hosts, authority) in [
+        ("invalid\thost,studio.example.test", "studio.example.test"),
+        ("::1", "[::1]"),
+    ] {
+        let server = Server::start_with_hosts("0.0.0.0", Some(allowed_hosts));
+        assert_eq!(server.request("GET", "/api/health", "", "").0, 403);
+        assert_eq!(
+            server
+                .raw(&format!(
+                    "GET /api/health HTTP/1.1\r\nHost: {authority}\r\n\r\n"
+                ))
+                .0,
+            200
+        );
+        let probe = subtitle_studio_command()
+            .arg("--healthcheck")
+            .env("SUBTITLE_BIND_ADDRESS", "0.0.0.0")
+            .env("SUBTITLE_PORT", server.port.to_string())
+            .env("SUBTITLE_ALLOWED_HOSTS", allowed_hosts)
+            .output()
+            .unwrap();
+        assert!(
+            probe.status.success(),
+            "{}",
+            String::from_utf8_lossy(&probe.stderr)
+        );
     }
 }
 
