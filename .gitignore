@@ -99,3 +99,6 @@ subtitle-worker/target/
 subtitle-studio/target/
 subforge/target/
 subforge/native-ocr/target/
+
+# Optional local MNN source checkout for native OCR
+/subforge/native-ocr/vendor/ocr-rs/3rd_party/MNN/
