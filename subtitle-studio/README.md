@@ -62,7 +62,39 @@ When `WHISPER_DEVICE=cuda`, Subtitle Studio verifies that whisper.cpp selected a
 
 Model files live in the persistent `/models` volume. These GGML files use the whisper.cpp model format and cannot reuse the old Hugging Face Faster Whisper cache. Back up `/data`, subtitle outputs, and any needed transcript data before replacing images or volumes. Existing job history and outputs remain in their mounts; inference caches are regenerated as needed.
 
-The image runs as UID/GID `1000:1000`. Keep `/data`, `/models` and the host output folder writable by that identity. The repeated “Could not create temporary file” startup log can occur when an existing `/data` volume is owned by root: the app needs to atomically replace its jobs file during startup. The screenshot alone cannot establish which mount has the wrong permissions. Check the startup log for the path-free storage diagnostic, then verify ownership and access for `/data` and `/media/output` before changing permissions.
+The image runs as UID/GID `1000:1000`. Keep `/data`, `/models` and the host output folder writable by that identity. A “Could not create temporary file” startup log for `SUBTITLE_DATA_ROOT` can occur when an existing `/data` volume is owned by root. The app needs to atomically replace its jobs file during startup. See the named-volume recovery steps below.
+
+#### Output directory permission errors
+
+A `SUBTITLE_OUTPUT_ROOT` permission error points to `/media/output`, which maps to the `output` subfolder of `SUBTITLE_MEDIA_DIR` on the host. Create that subfolder on the host and give the container's runtime user write and traversal access. On Linux, **UID 1000** needs traversal through the mounted directory and write access to `output`. On Windows, confirm the drive and folder exist and that Docker Desktop can see them. If Docker still sees an empty directory after the drive becomes available, restart Docker Desktop when it is safe to interrupt its containers, then check the mount again.
+
+With an existing `subtitle-studio` container, set `$mediaDir` to your absolute `SUBTITLE_MEDIA_DIR` path and prepare the host directory. In PowerShell:
+
+```powershell
+$mediaDir = 'D:/homelab-subtitles'
+New-Item -ItemType Directory -Force -Path (Join-Path $mediaDir 'output') | Out-Null
+$studioImage = docker inspect subtitle-studio --format '{{.Image}}'
+```
+
+In Bash or Zsh:
+
+```bash
+mediaDir='/srv/homelab-subtitles'
+mkdir -p "$mediaDir/output"
+studioImage=$(docker inspect subtitle-studio --format '{{.Image}}')
+```
+
+Then run this check in the same shell. It creates and removes a temporary file as UID 1000 with networking disabled.
+
+```shell
+docker run --rm --pull=never --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --user 1000:1000 --mount "type=bind,source=$mediaDir,target=/media" --entrypoint sh "$studioImage" -ec 'probe=$(mktemp /media/output/.write-test.XXXXXXXX); rm -- "$probe"'
+```
+
+After the write check passes, run `docker restart subtitle-studio` and check its health with `docker inspect subtitle-studio --format '{{.State.Health.Status}}'`.
+
+If Docker Desktop must stay running and Docker is available in an integrated WSL distro, [mount the Windows drive there with DrvFs](https://learn.microsoft.com/en-us/windows/wsl/wsl2-mount-disk). From WSL, set `SUBTITLE_MEDIA_DIR` and `SUBTITLE_LIBRARY_DIR` to paths under that mount, then recreate only `subtitle-studio` with `docker compose up -d --no-deps --no-build subtitle-studio`. Keep the existing Compose project name and any CUDA overrides in that command. Reattach the drive in WSL after a shutdown of the distro and use the same WSL paths for later Compose recreations.
+
+#### Named volume permission errors
 
 For an older root-owned **named volume**, stop Subtitle Studio, make a backup, and inspect the stopped container's mounts. `docker inspect subtitle-studio --format '{{range .Mounts}}{{println .Destination .Type .Name .Source}}{{end}}'` shows each destination, mount type, and volume name or bind source. Only if `/data` or `/models` is confirmed to be the affected named volume, set the volume variable to that exact inspected name and repair that one mount. PowerShell example (repeat separately for `/models` only if needed):
 

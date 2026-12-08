@@ -337,7 +337,7 @@ Before any default `docker compose up` command, set `IMMICH_DB_PASSWORD` in
 On hosts without NVIDIA support, use targeted startup commands and leave Immich
 and Tdarr out. The [Immich guide](docs/immich.md) covers local access and setup.
 
-Use the [portable path override](#portable-paths-and-local-overrides) to supply your own absolute media directories for Windows, macOS, or Linux while retaining container targets such as `/downloads`, `/tv`, and `/media`. For the Docker Subtitle Studio service, set `SUBTITLE_LIBRARY_DIR` to the library you want to expose and `SUBTITLE_MEDIA_DIR` to its writable export directory. The native Subtitle Studio recipe uses separate `*_ROOT` process environment variables.
+Use the [portable path override](#portable-paths-and-local-overrides) to supply your own absolute media directories for Windows, macOS, or Linux while retaining container targets such as `/downloads`, `/tv`, and `/media`. For the Docker Subtitle Studio service, set `SUBTITLE_LIBRARY_DIR` to the library you want to expose and `SUBTITLE_MEDIA_DIR` to its writable export directory. Create its `output` subfolder on the host before starting the service. See [output directory permission errors](subtitle-studio/README.md#output-directory-permission-errors) to verify write access as the container user. The native Subtitle Studio recipe uses separate `*_ROOT` process environment variables.
 
 ### 3. Configure DNS (AdGuard Home + Unbound)
 
