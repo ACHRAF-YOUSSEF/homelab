@@ -1,3 +1,8 @@
+x-media-bind: &media-bind
+  type: bind
+  bind:
+    create_host_path: false
+
 services:
   # Download Clients - qBittorrent for torrenting, integrated with Sonarr/Radarr for automated media management
   qbittorrent:
@@ -16,7 +21,9 @@ services:
       - 6881:6881/udp
     volumes:
       - ../qbittorrent:/config
-      - D:/downloads:/downloads
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-D:}/downloads"
+        target: /downloads
     restart: unless-stopped
     networks:
       - homelab
@@ -49,8 +56,12 @@ services:
       - TZ=${TZ}
     volumes:
       - ../sonarr:/config
-      - D:/tv show:/tv
-      - D:/downloads:/downloads
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-D:}/tv show"
+        target: /tv
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-D:}/downloads"
+        target: /downloads
     ports:
       - 8989:8989
     restart: unless-stopped
@@ -68,8 +79,12 @@ services:
       - TZ=${TZ}
     volumes:
       - ../radarr:/config
-      - D:/film:/media
-      - D:/downloads:/downloads
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-D:}/film"
+        target: /media
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-D:}/downloads"
+        target: /downloads
     ports:
       - 7878:7878
     restart: unless-stopped
@@ -110,8 +125,12 @@ services:
       - TZ=${TZ}
     volumes:
       - ../bazarr:/config
-      - D:/film:/movies
-      - D:/tv show:/tv
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-D:}/film"
+        target: /movies
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-D:}/tv show"
+        target: /tv
     ports:
       - 6767:6767
     restart: unless-stopped
@@ -144,8 +163,8 @@ services:
     environment:
       - CONVERTER_SCAN_INTERVAL=${CONVERTER_SCAN_INTERVAL:-21600}
       # Display-only mount metadata; does not grant access to host paths.
-      - CONVERTER_MOVIES_SOURCE=${CONVERTER_MOVIES_DIR:-D:/film}
-      - CONVERTER_TV_SOURCE=${CONVERTER_TV_DIR:-D:/tv show}
+      - CONVERTER_MOVIES_SOURCE=${CONVERTER_MOVIES_DIR:-${HOMELAB_MEDIA_ROOT:-D:}/film}
+      - CONVERTER_TV_SOURCE=${CONVERTER_TV_DIR:-${HOMELAB_MEDIA_ROOT:-D:}/tv show}
       - CONVERTER_MIN_AGE=${CONVERTER_MIN_AGE:-120}
       - CONVERTER_TIMEOUT=${CONVERTER_TIMEOUT:-7200}
       - CONVERTER_RETRY_INTERVAL=${CONVERTER_RETRY_INTERVAL:-3600}
@@ -167,8 +186,12 @@ services:
       - JELLYFIN_INTERNAL_URL=${JELLYFIN_INTERNAL_URL:-http://host.docker.internal:8096}
       - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
     volumes:
-      - ${CONVERTER_MOVIES_DIR:-D:/film}:/movies
-      - ${CONVERTER_TV_DIR:-D:/tv show}:/tv
+      - <<: *media-bind
+        source: "${CONVERTER_MOVIES_DIR:-${HOMELAB_MEDIA_ROOT:-D:}/film}"
+        target: /movies
+      - <<: *media-bind
+        source: "${CONVERTER_TV_DIR:-${HOMELAB_MEDIA_ROOT:-D:}/tv show}"
+        target: /tv
       - subtitle_converter_data:/data
     restart: unless-stopped
 
@@ -192,9 +215,15 @@ services:
       - ../tdarr/server:/app/server
       - ../tdarr/configs:/app/configs
       - ../tdarr/logs:/app/logs
-      - /d/film:/movies
-      - /d/tv show:/tv
-      - /d/transcode_cache:/temp
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-/d}/film"
+        target: /movies
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-/d}/tv show"
+        target: /tv
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-/d}/transcode_cache"
+        target: /temp
     ports:
       - 8265:8265
       - 8266:8266
@@ -248,7 +277,9 @@ services:
         }
       OUTPUT_TEMPLATE: "%(title)s [%(id)s].%(ext)s"
     volumes:
-      - D:/yt-dlp:/downloads
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-D:}/yt-dlp"
+        target: /downloads
     ports:
       - "8085:8081"
     restart: unless-stopped
@@ -264,8 +295,12 @@ services:
     ports:
       - 8000:8000
     volumes:
-      - D:/YT/youtube:/youtube
-      - D:/YT/cache:/cache
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-D:}/YT/youtube"
+        target: /youtube
+      - <<: *media-bind
+        source: "${HOMELAB_MEDIA_ROOT:-D:}/YT/cache"
+        target: /cache
     environment:
       - ES_URL=http://archivist-es:9200
       - REDIS_CON=redis://archivist-redis:6379

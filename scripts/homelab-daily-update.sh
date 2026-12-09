@@ -9,7 +9,7 @@
 #   4. Generate system overview report (disk, memory, running containers)
 #   5. Log all changes to homelab-daily.log
 #
-# Command: bash /c/Users/achraf youssef/Documents/my-projects/homelab/scripts/homelab-daily-update.sh
+# From the repository root: bash scripts/homelab-daily-update.sh
 #
 # Note: The script is designed for Windows with WSL2/Docker Desktop. It logs
 # all operations and reports disk/memory usage, changed images, and running containers.
@@ -21,7 +21,7 @@
 
 set -u
 
-WORKDIR="/c/Users/achraf youssef/Documents/my-projects/homelab"
+WORKDIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
 LOG_FILE="$WORKDIR/scripts/homelab-daily.log"
 STATE_FILE="$WORKDIR/scripts/homelab-daily-state.json"
 TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')

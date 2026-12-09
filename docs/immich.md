@@ -86,9 +86,37 @@ database. Follow the [Immich backup and restore guide](https://docs.immich.app/a
 for database-consistent backups and restores. Keep `.env`, media, and database
 files out of version control.
 
+When moving only the upload directory, stop `immich-server`, copy the existing
+directory including hidden `.immich` markers, and verify the copy before
+changing `IMMICH_UPLOAD_LOCATION`. If Compose runs in an integrated WSL distro,
+use the absolute path to the destination as seen from that distro.
+
 Changing environment values requires recreating affected containers. Update
 Immich with the same Compose files used to start it, and follow the
 [upstream upgrade guide](https://docs.immich.app/install/upgrading/).
+
+### Missing storage marker at startup
+
+An `ENOENT` error for `/data/encoded-video/.immich` means Immich could not
+find a marker it previously wrote. Inspect the server's `/data` bind mount
+from the repository root:
+
+```shell
+docker inspect $(docker compose ps -a -q immich-server) --format '{{range .Mounts}}{{println .Destination .Source}}{{end}}'
+```
+
+Check that the source is the expected `IMMICH_UPLOAD_LOCATION` and that the host directory
+contains the existing Immich data. A missing drive or an empty bind source can
+produce the same error as a deleted marker. Restore the original mount before
+following the [Immich folder checks guide](https://docs.immich.app/administration/system-integrity/#folder-checks)
+for any remaining marker errors.
+
+Once the correct storage is available and the database and Valkey are running,
+use the existing project name and Compose files to recreate the server:
+
+```shell
+docker compose up -d --no-deps --wait immich-server
+```
 
 ## Upstream references
 

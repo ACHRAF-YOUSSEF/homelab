@@ -61,8 +61,17 @@ services:
     extra_hosts:
       - host.docker.internal:host-gateway
     volumes:
-      - ${SUBTITLE_MEDIA_DIR:-D:/subtitles}:/media
-      - ${SUBTITLE_LIBRARY_DIR:-D:/}:/library:ro
+      - type: bind
+        source: "${SUBTITLE_MEDIA_DIR:-${HOMELAB_MEDIA_ROOT:-D:}/subtitles}"
+        target: /media
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${SUBTITLE_LIBRARY_DIR:-${HOMELAB_MEDIA_ROOT:-D:}/}"
+        target: /library
+        read_only: true
+        bind:
+          create_host_path: false
       - subtitle_models:/models
       - subtitle_data:/data
     networks:
