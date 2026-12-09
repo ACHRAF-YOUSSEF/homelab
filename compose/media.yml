@@ -291,6 +291,7 @@ services:
     container_name: tubearchivist
     restart: unless-stopped
     image: bbilly1/tubearchivist
+    user: "1000:1000"
     mem_limit: 1g
     ports:
       - 8000:8000
@@ -304,8 +305,6 @@ services:
     environment:
       - ES_URL=http://archivist-es:9200
       - REDIS_CON=redis://archivist-redis:6379
-      - HOST_UID=1000
-      - HOST_GID=1000
       - TA_HOST=${TUBEARCHIVIST_PUBLIC_URL}
       - TA_USERNAME=${YT_TA_USERNAME}
       - TA_PASSWORD=${YT_TA_PASSWORD}
